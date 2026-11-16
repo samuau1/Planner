@@ -81,34 +81,26 @@ export function streaks(c = cfg()) {
   return { cur: run, best };
 }
 
-// Plan-aware forecast: how you write against the plan over the last 8 weeks,
-// assumed to continue through the remaining months, light months included.
+// Steady forecast: where you stand against the plan today, then the plan from tomorrow on.
+// Being ahead or behind moves the date by about that many words, so a quiet week costs about a week.
 function forecast(c, tot) {
   const t = parseISO(today()), remaining = c.goal - tot;
   if (remaining <= 0) return { date: 'Done!', chip: '<span class="chip-s good">Goal reached</span>', basis: 'Time for the final seminar.' };
-  const planStart = parseISO(`${c.plan[0].key}-01`);
-  const from = new Date(Math.max(planStart, parseISO(addDays(today(), -55))));
-  let planned = 0;
-  for (let d = new Date(from); d <= t; d = parseISO(addDays(iso(d), 1))) planned += dailyPlan(d, c);
-  const actual = sumWords((k) => k >= iso(from) && k <= today());
-  let r = 1, basis;
-  if (planned < 1000) basis = 'Too early to compare your pace with the plan, so this assumes you keep to the plan from here. Words written before the plan started count as a head start.';
-  else {
-    r = actual / planned;
-    const wk = Math.max(1, Math.round((t - from) / 864e5 / 7));
-    basis = `Over the last ${wk} week${wk === 1 ? '' : 's'} you wrote ${Math.round(r * 100)}% of what the plan asked for. This assumes you keep that rate, with lighter months for travel and editing.`;
-  }
-  if (r <= 0.02) return { date: 'Not yet known', chip: '', basis: 'Hardly any net words in recent weeks, so there’s no pace to project yet.' };
-  r = Math.min(r, 5);
+  const diff = Math.round(tot - planAt(t, c));
   let acc = tot, finish = null;
-  for (let d = parseISO(addDays(today(), 1)), i = 0; i < 3650; d = parseISO(addDays(iso(d), 1)), i++) { acc += r * dailyPlan(d, c); if (acc >= c.goal) { finish = d; break; } }
-  if (!finish) return { date: 'Beyond 2036', chip: '<span class="chip-s warn">Pace too slow to forecast</span>', basis };
+  for (let d = parseISO(addDays(today(), 1)), i = 0; i < 3650; d = parseISO(addDays(iso(d), 1)), i++) { acc += dailyPlan(d, c); if (acc >= c.goal) { finish = d; break; } }
+  if (!finish) return { date: 'Not yet known', chip: '', basis: 'The plan doesn’t reach the goal. Check the goal and plan in the settings below.' };
+  const where = Math.abs(diff) < 100 ? 'You’re right on the plan.'
+    : diff > 0 ? `You’re ${fmt(diff)} words ahead of the plan.` : `You’re ${fmt(-diff)} words behind the plan.`;
+  // Your average since the counter started, words before the plan began included, as context only.
+  const planned = planAt(t, c) - c.baseline, written = sumWords((k) => k >= c.start && k <= today());
+  const pace = planned >= 1500 ? ` Since ${parseISO(c.start).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}, you’ve written ${Math.round((written / planned) * 100)}% of what the plan asked for.` : '';
   const gap = Math.round((parseISO(c.end) - finish) / 864e5);
-  const span = Math.abs(gap) >= 60 ? `${Math.round(Math.abs(gap) / 30.4)} months` : Math.abs(gap) >= 14 ? `${Math.round(Math.abs(gap) / 7)} weeks` : `${Math.abs(gap)} days`;
+  const span = Math.abs(gap) >= 60 ? `${Math.round(Math.abs(gap) / 30.4)} months` : Math.abs(gap) >= 14 ? `${Math.round(Math.abs(gap) / 7)} weeks` : `${Math.abs(gap)} day${Math.abs(gap) === 1 ? '' : 's'}`;
   return {
     date: finish.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-    chip: gap >= 0 ? `<span class="chip-s good">${span} before the deadline</span>` : `<span class="chip-s warn">${span} after the deadline</span>`,
-    basis,
+    chip: gap === 0 ? '<span class="chip-s good">Right on the deadline</span>' : gap > 0 ? `<span class="chip-s good">${span} before the deadline</span>` : `<span class="chip-s warn">${span} after the deadline</span>`,
+    basis: `${where} If you write as planned from now on, this is when you’d finish.${pace}`,
   };
 }
 
@@ -283,7 +275,7 @@ export function writingView(ui) {
       <div class="wc-bar" aria-hidden="true"><span style="width:${pct}%"></span><i style="left:${ppct}%"></i></div>
       <p class="muted small">${pct.toFixed(1)}% of the full draft. The tick marks where the plan puts you today (${fmt(plan)}).</p>
       <div class="forecast tint-lavender">
-        <div class="eyebrow">If you keep this pace, the full draft is done on</div>
+        <div class="eyebrow">Writing as planned from now on, the full draft is done on</div>
         <div class="fc-date">${esc(fc.date)}</div>
         <div class="fc-side">${fc.chip}<small>${esc(fc.basis)}</small></div>
       </div>
