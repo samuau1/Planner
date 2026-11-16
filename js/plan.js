@@ -125,7 +125,7 @@ export function timeline(day) {
         style="top:${y(s)}px;height:${y(e) - y(s) - 2}px;left:calc(${(col / cols) * 100}% + 2px);width:calc(${100 / cols}% - 4px)">
       <button type="button" class="check small-check" data-act="toggle-item" data-id="${it.key}" data-day="${day}" aria-label="${it.done ? 'Mark not done' : it.ongoing ? 'Done for today' : 'Mark done'}: ${esc(it.title)}">${checkSvg}</button>
       <span class="tl-text"><span class="tl-title">${label(it)}</span><span class="tl-time">${toTime(s)}–${toTime(e)}</span></span>
-      ${it.done ? '' : `<button type="button" class="tl-focus" data-act="focus-start" data-id="${it.key}" aria-label="Focus on ${esc(it.title)}" title="Focus">◐</button>`}
+      ${it.done ? '' : `<button type="button" class="tl-focus" data-act="focus-start" data-id="${it.key}" aria-label="Focus on ${esc(it.title)}" title="Focus"></button>`}
       <span class="tl-resize" data-resize="${it.key}" aria-hidden="true"></span>
     </div>`).join('');
   return `<div class="tl" data-day="${day}" data-start="${v0}" data-end="${v1}" style="height:${(v1 - v0) * PX}px">${hours}${band}${now}<div class="tl-lane">${blocks}</div></div>`;
@@ -220,7 +220,7 @@ export function blockPanel(id) {
       <label>Note<textarea rows="3" data-field="note" data-kind="time_blocks" data-id="${b.id}" id="pb-note" placeholder="What you want to get done">${esc(b.note)}</textarea></label>
     </div>
     <div class="panel-foot">
-      <button type="button" class="btn focus-btn" data-act="focus-start" data-id="block:${b.id}">◐ Focus</button>
+      <button type="button" class="btn focus-btn" data-act="focus-start" data-id="block:${b.id}">Focus</button>
       <button type="button" class="btn ghost" data-act="block-again" data-id="${b.id}">Again tomorrow</button>
       <button type="button" class="btn ghost danger" data-act="block-delete" data-id="${b.id}">Remove from the day</button>
     </div>`;
@@ -336,6 +336,8 @@ export function planView(ui) {
 
 let drag = null;
 export const dragging = () => !!drag;
+// The timeline being worked on: the one in the planning overlay when it's open.
+const activeTl = () => document.querySelector('#focus:not([hidden]) .tl') || document.querySelector('.tl');
 
 function slotAt(tl, clientY, grabOffset = 0) {
   const r = tl.getBoundingClientRect();
@@ -380,7 +382,7 @@ export function setupDrag(onOpen) {
         document.body.append(drag.ghost);
       }
       drag.ghost.style.transform = `translate(${e.clientX - 20}px, ${e.clientY - 18}px)`;
-      const tl = document.querySelector('.tl');
+      const tl = activeTl();
       tl?.classList.toggle('drop-target', !!tl && isOver(tl, e));
     }
   });
@@ -389,11 +391,11 @@ export function setupDrag(onOpen) {
     if (!drag) return;
     const d = drag; drag = null;
     d.ghost?.remove();
-    document.querySelector('.tl')?.classList.remove('drop-target');
+    document.querySelectorAll('.tl').forEach((x) => x.classList.remove('drop-target'));
     const it = itemByKey(d.key);
     if (!it) return;
     if (!d.moved) { if (d.mode === 'move') onOpen(d.key); return; }
-    const tl = d.el.closest('.tl') || document.querySelector('.tl');
+    const tl = d.el.closest('.tl') || activeTl();
     if (!tl) return;
     if (d.mode === 'move') updateItem(it, { start_time: toTime(slotAt(tl, e.clientY, d.grab)) });
     if (d.mode === 'resize') updateItem(it, { block_minutes: Math.max(SLOT, Math.round((((d.el.offsetHeight + 2) / PX) * 60) / SLOT) * SLOT) });

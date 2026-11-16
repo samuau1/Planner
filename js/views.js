@@ -8,6 +8,7 @@ import { APP_NAME } from '../config.js';
 import { colorOf, emojiOf, badge, EMOJIS, PALETTE, COLOR_NAMES } from './look.js';
 import { dayCore, dayItems, TIME_OPTIONS, LENGTH_OPTIONS } from './plan.js';
 import { currentItemKey as currentFocusKey } from './focus.js';
+import { intentionFor } from './zen.js';
 
 const icon = {
   today: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg>',
@@ -139,7 +140,8 @@ export function todayView(ui) {
   return `<header class="page-head">
       <p class="eyebrow">${esc(longDate(t))}</p>
       <h1>Today</h1>
-      <div class="head-actions"><a class="btn focus-btn" href="#/focus/${encodeURIComponent(currentFocusKey() || '')}">◐ Focus</a></div>
+      ${intentionFor(t) ? `<p class="intention-line">“${esc(intentionFor(t))}”</p>` : ''}
+      <div class="head-actions"><a class="btn focus-btn" href="#/focus/${encodeURIComponent(currentFocusKey() || '')}">Focus</a></div>
       <p class="muted">${(() => { const its = dayItems(t); const open = its.filter((i) => !i.done).length, done = its.length - open; return its.length ? `${open} to do${done ? ` · ${done} done` : ''}` : 'Nothing planned yet.'; })()}</p>
     </header>
     ${state.settings.lastPlanned !== t && ui.hidePlanBanner !== t ? `<section class="plan-banner">
@@ -353,7 +355,7 @@ export function taskPanel(id) {
       <label>Notes<textarea rows="5" data-field="notes" data-kind="tasks" data-id="${t.id}" id="task-notes">${esc(t.notes)}</textarea></label>
     </div>
     <div class="panel-foot">
-      <button type="button" class="btn focus-btn" data-act="focus-start" data-id="task:${t.id}">◐ Focus</button>
+      <button type="button" class="btn focus-btn" data-act="focus-start" data-id="task:${t.id}">Focus</button>
       ${t.ongoing && !t.done ? `<button type="button" class="btn" data-act="finish-task" data-id="${t.id}">Finished for good</button>` : ''}
       <button type="button" class="btn ghost danger" data-act="task-delete" data-id="${t.id}">Delete task</button>
     </div>`;

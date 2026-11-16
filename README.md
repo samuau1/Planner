@@ -24,6 +24,7 @@ A personal task manager, day planner and project manager. It runs in the browser
 | `js/plan.js` | The day timeline, daily planning, project time, drag and drop |
 | `js/calendar.js` | Month and week calendar, and the timeline of all projects |
 | `js/focus.js` | Focus mode: timer, backgrounds, your own picture |
+| `js/zen.js` | Plan your day: the calm, step-by-step morning ritual |
 | `supabase/schema.sql` | Database tables and privacy rules |
 | `supabase/002_colours_progress_writing.sql` | Update 2: emojis, colours, progress history, word counter settings |
 | `supabase/003_settings.sql` | Update 3: personal settings such as your usual working hours |

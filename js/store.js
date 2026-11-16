@@ -17,8 +17,10 @@ export const state = {
 const listeners = new Set();
 export const onChange = (fn) => listeners.add(fn);
 let emitQueued = false;
+let snapTimer = null;
 function emit() {
-  saveSnapshot();
+  // Saving the offline copy is batched, so many quick changes stay fast.
+  if (!snapTimer) snapTimer = setTimeout(() => { snapTimer = null; saveSnapshot(); }, 400);
   if (emitQueued) return;
   emitQueued = true;
   queueMicrotask(() => { emitQueued = false; listeners.forEach((fn) => fn()); });

@@ -11,6 +11,7 @@ import { calendarView, projectsTimelineView, setupCalendarDrag, calDragging } fr
 import {
   focusHTML, openFocus, focusAction, closeFocus, pickFocus, setBackground, setCustomBackground, removeCustomBackground, saveFocusTimes, currentItemKey,
 } from './focus.js';
+import { zenHTML, planData, saveIntention, STEPS } from './zen.js';
 import { setWorkday, resetWorkday, saveSettings, usualWeek } from './store.js';
 import { writingView, updateWritingInputs, setDraft, saveCounts, deleteDay, addChapter, saveWritingSettings, earnedBadges } from './writing.js';
 import { today, addDays } from './util.js';
@@ -37,7 +38,7 @@ function mainHTML(r) {
     case 'project': return projectView(r.id, r.tab, ui);
     case 'writing': return writingView(ui);
     case 'settings': return V.settingsView(currentUser()?.email, pendingChanges(), ui.importPlan, ui.importError, ui);
-    case 'plan': return planView(ui);
+    case 'plan': return V.todayView(ui);
     case 'calendar': return calendarView(ui);
     case 'timeline': return projectsTimelineView(ui);
     case 'day': return r.id ? dayView(r.id) : V.todayView(ui);
@@ -84,6 +85,17 @@ function render() {
 function renderFocus(r) {
   const fx = $('#focus');
   if (!fx) return;
+  if (r.name === 'plan') {
+    const entering = fx.hidden;
+    const keep = document.activeElement && fx.contains(document.activeElement) ? document.activeElement.id : null;
+    fx.innerHTML = zenHTML(ui);
+    if (entering) fx.firstElementChild?.classList.add('enter');
+    if (ui.zenEnter) { $('#zen-step')?.classList.add('enter'); ui.zenEnter = false; $('#zen-step')?.scrollIntoView?.({ block: 'start' }); fx.firstElementChild.scrollTop = 0; }
+    if (keep) document.getElementById(keep)?.focus();
+    fx.hidden = false;
+    document.body.classList.add('focus-on');
+    return;
+  }
   if (r.name !== 'focus') { if (!fx.hidden) { fx.hidden = true; fx.innerHTML = ''; document.body.classList.remove('focus-on'); } return; }
   openFocus(r.id ? decodeURIComponent(r.id) : null);
   const entering = fx.hidden;
@@ -175,8 +187,9 @@ onOutboxChange((n, err) => {
   else if (err) toast('One change could not be saved and was skipped.');
   else if (n === 0) state.offline = false;
   renderStatus();
-  if (route().name === 'settings') render();
+  if (route().name === 'settings' && !settingsTimer) settingsTimer = setTimeout(() => { settingsTimer = null; if (route().name === 'settings') render(); }, 500);
 });
+let settingsTimer = null;
 
 // ---- Loading data
 
@@ -247,6 +260,12 @@ const actions = {
   },
   'edit-project': (id) => openPanel('project', id, null),
   'hide-plan-banner': () => { ui.hidePlanBanner = today(); render(); },
+  'zen-next': () => zenGo((ui.zenStep || 0) + 1, 1),
+  'zen-back': () => zenGo((ui.zenStep || 0) - 1, -1),
+  'zen-go': (i) => zenGo(Number(i), 0),
+  'zen-close': () => { ui.zenStep = 0; location.hash = '#/today'; },
+  'zen-finish': () => { saveSettings({ lastPlanned: today() }); ui.zenStep = 0; location.hash = '#/today'; },
+  'zen-focus': (key) => { saveSettings({ lastPlanned: today() }); ui.zenStep = 0; openFocus(key); location.hash = `#/focus/${encodeURIComponent(key)}`; },
   'plan-done': () => { saveSettings({ lastPlanned: today() }); location.hash = '#/today'; },
   'fill-day': () => { const n = fillDay(today()); toast(n ? `Placed ${n} task${n === 1 ? '' : 's'} in your working hours` : 'No free time left in your working hours'); },
   'wd-select': (day) => { ui.wdSel = ui.wdSel === day ? null : day; render(); },
@@ -306,6 +325,19 @@ const actions = {
   },
 };
 
+// Moves between the steps of the planning ritual, skipping "carry over" when nothing is waiting.
+function zenGo(step, dir) {
+  const int = $('#zen-int');
+  if (int) saveIntentionIfChanged(int.value.trim());
+  let s = Math.max(0, Math.min(STEPS.length - 1, step));
+  const d = planData();
+  if (STEPS[s] === 'carry' && !d.earlier.length && !d.lastBlocks.length && dir) s += dir > 0 ? 1 : -1;
+  ui.zenStep = Math.max(0, s);
+  ui.zenEnter = true;
+  render();
+}
+function saveIntentionIfChanged(v) { if (v !== ((state.settings.intentions || {})[today()] || '')) saveIntention(v); }
+
 function openItem(key) {
   const [kind, id] = key.split(':');
   openPanel(kind === 'block' ? 'block' : 'task', id);
@@ -332,6 +364,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (route().name === 'focus' && e.key === ' ' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); focusAction('play'); render(); return; }
+  if (route().name === 'plan' && e.key === 'Escape' && !ui.panel) { ui.zenStep = 0; location.hash = '#/today'; return; }
   if (route().name === 'focus' && e.key === 'Escape') { if (ui.focusSheet) { ui.focusSheet = false; render(); } return; }
   if (e.key === 'Escape' && ui.panel) closePanel();
   if (e.key === 'Enter' && e.target.classList?.contains('title-input')) { e.preventDefault(); e.target.blur(); }
@@ -389,6 +422,8 @@ const forms = {
     toast('Timer saved');
     render();
   },
+  'zen-intention': () => { saveIntentionIfChanged($('#zen-int').value.trim()); zenGo((ui.zenStep || 0) + 1, 1); },
+  'zen-hours': () => {},
   'project-time': (form) => {
     const day = form.dataset.day;
     const p = document.getElementById(`pt-project-${day}`).value;
@@ -490,6 +525,12 @@ document.addEventListener('change', async (e) => {
     render();
     return;
   }
+  if (el.id === 'zen-int') { saveIntentionIfChanged(el.value.trim()); return; }
+  if (['zh-work', 'zh-start', 'zh-end'].includes(el.id)) {
+    const on = $('#zh-work').checked;
+    setWorkday(today(), on ? { start: $('#zh-start').value, end: $('#zh-end').value } : null);
+    return;
+  }
   if (el.id === 'tl-subs') { ui.tlSubs = el.checked; render(); return; }
   if (el.id === 'th-work') { $('#th-start').disabled = !el.checked; $('#th-end').disabled = !el.checked; return; }
   if (el.dataset.subDone) { update('subtasks', el.dataset.subDone, { done: el.checked }); renderPanel(); return; }
@@ -533,4 +574,4 @@ render();
 sync();
 
 // Exposed for checks in the browser console.
-window.planner = { state, byOrder };
+window.planner = { state, byOrder, ui };

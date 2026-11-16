@@ -144,7 +144,7 @@ const icon = {
   full: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
 
-function bgStyle() {
+export function bgStyle() {
   const s = settings();
   if (s.bg === 'custom' && customUrl) return { style: `background-image:linear-gradient(rgba(10,12,18,.28), rgba(10,12,18,.42)), url('${customUrl}')`, tone: 'dark' };
   const b = BACKGROUNDS.find((x) => x.id === s.bg) || BACKGROUNDS[0];
