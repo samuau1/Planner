@@ -426,8 +426,9 @@ const forms = {
   'zen-hours': () => {},
   'project-time': (form) => {
     const day = form.dataset.day;
-    const p = document.getElementById(`pt-project-${day}`).value;
-    const len = Number(document.getElementById(`pt-length-${day}`).value) || 120;
+    // Read from the form that was used: Today's form can sit behind the planning screen.
+    const p = form.querySelector('[name="project"]').value;
+    const len = Number(form.querySelector('[name="length"]').value) || 120;
     if (p) { addProjectTime(day, p, len); toast('Project time added. Drag it onto the timeline.'); }
   },
   'today-hours': () => {

@@ -191,8 +191,8 @@ export function projectTimeForm(day) {
   if (!state.projects.some((p) => p.status === 'active')) return '';
   return `<form class="pt-form" data-form="project-time" data-day="${day}">
     <span class="muted small">Time for a project</span>
-    <select id="pt-project-${day}" aria-label="Project">${projectOptions()}</select>
-    <select id="pt-length-${day}" aria-label="Length">${LENGTH_OPTIONS.slice(0, 10).map((m) => `<option value="${m}"${m === 120 ? ' selected' : ''}>${fmtMinutes(m)}</option>`).join('')}</select>
+    <select name="project" id="pt-project-${day}" aria-label="Project">${projectOptions()}</select>
+    <select name="length" id="pt-length-${day}" aria-label="Length">${LENGTH_OPTIONS.slice(0, 10).map((m) => `<option value="${m}"${m === 120 ? ' selected' : ''}>${fmtMinutes(m)}</option>`).join('')}</select>
     <button class="btn small" type="submit">Add</button>
   </form>`;
 }
